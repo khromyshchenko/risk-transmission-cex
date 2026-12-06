@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this research, please cite it as below."
+title: "Risk Transmission Across Centralized Cryptocurrency Exchanges"
+authors:
+  - family-names: Khromyshchenko
+    given-names: Ivan
+type: software
+version: 1.0.0
+keywords:
+  - cryptocurrency
+  - lead-lag estimation
+  - volatility transmission
+  - Hayashi-Yoshida estimator
+  - Hawkes processes
+  - high-frequency data
+preferred-citation:
+  type: thesis
+  title: "Risk Transmission Across Centralized Cryptocurrency Exchanges"
+  authors:
+    - family-names: Khromyshchenko
+      given-names: Ivan
+  year: 2026
+  institution:
+    name: "Higher School of Economics"
+  thesis-type: "Bachelor's thesis"

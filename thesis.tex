@@ -1,0 +1,1383 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{grffile}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{pdflscape}
+\usepackage{hyperref}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Thesis},
+  pdfauthor={}
+}
+
+\begin{document}
+
+\begin{titlepage}
+\begin{center}
+FEDERAL STATE AUTONOMOUS EDUCATIONAL INSTITUTION\\
+FOR HIGHER EDUCATION\\
+NATIONAL RESEARCH UNIVERSITY HIGHER SCHOOL OF ECONOMICS\\
+Faculty of Economic Sciences
+
+\vspace{2.5cm}
+
+Ivan Khromyshchenko\\
+\vspace{0.5cm}
+\textbf{Risk Transmission Across Centralized Cryptocurrency Exchanges}\\
+\vspace{0.5cm}
+Bachelor's Thesis\\
+\vspace{0.5cm}
+Field of Study: 38.03.01 «Economics»\\
+Bachelor's Programme «Economics and Statistics»
+\end{center}
+
+\vspace{2.0cm}
+
+\begin{flushright}
+Supervisor\\
+Professor Tamara Viktorovna Teplova
+\end{flushright}
+
+\vfill
+
+\begin{center}
+Moscow 2026
+\end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% --- ABSTRACT ---
+\chapter*{ABSTRACT}
+\addcontentsline{toc}{chapter}{ABSTRACT}
+This thesis examines risk transmission across three major centralized cryptocurrency exchanges (CEXs). 
+
+Using high-frequency data from BTC/USDT perpetual futures across Binance, OKX and Bybit, lead-lag relationships are estimated with methods robust to asynchronous timestamps. First, the Hoffmann-Rosenbaum-Yoshida approach is applied to estimate the lead-lag parameter. Specifically, a contrast function based on the Hayashi-Yoshida covariation estimator is computed over a grid of candidate time shifts, and the estimated lead-lag is given by the shift that maximizes this function. Second, a multivariate Hawkes process is employed to model the direction of volatility shock transmission and the speed of its decay across exchanges. 
+
+The study assesses whether a systematic leading exchange can be identified, whether pairwise lead-lag estimates exhibit persistent but shifting regimes in rolling windows, and whether shock transmission differs by aggressive trade side.
+
+The results show that the HRY approach provides the clearest evidence of systematic lead-lag relationships. In the main BTC/USDT perpetual-futures sample, OKX leads Binance by 25 ms, Bybit leads Binance by 36 ms, and Bybit leads OKX by 12 ms, implying that Bybit reacts first, OKX follows, and Binance reacts last. Rolling estimates suggest that this ordering is persistent but not fully constant over time, and robustness checks on spot BTC, ETH perpetual futures, and XRP perpetual futures preserve the same directional pattern. The Hawkes results also indicate directed shock transmission across exchanges, although the estimated direction and decay are more sensitive to the shock definition, threshold, and instrument.
+
+These findings are relevant for high-frequency trading, market making, and exchange-level risk management. Millisecond-scale lead-lag estimates can help inform venue choice, execution timing, and quote updates, while Hawkes excitation estimates can be interpreted as indicative stress channels between venues. Thus, the results are best viewed not as a standalone trading rule, but as inputs into quote management, inventory control, adverse-selection protection, and cross-venue risk monitoring.
+
+% --- INTRODUCTION ---
+\chapter{INTRODUCTION}
+
+\section{Motivation}
+
+Cryptocurrency is traded simultaneously across a variety of exchanges that list identical instruments, such as cash-settled BTC/USDT perpetual futures. One can imagine a perfect market in which the Law of One Price holds, arbitrage opportunities are eliminated almost instantly, and price equality across exchanges can be expected at any given moment. In reality, however, this does not occur for many reasons, including the following:
+fee structures;
+latency;
+distribution of market participants across venues, for example one exchange being more popular with hedge funds while another is dominated by retail investors;
+limits on the size of leverage available;
+differences in the terms of agreements with market makers;
+differences in the pricing models used by market makers;
+transaction costs;
+differences in order book structure;
+differences in the minimum permissible trade size;
+differences in the liquidation rules for margin positions.
+
+Researching the way price impulse transmits across venues is interesting from both market efficiency and risk management perspectives. On one hand, such analysis helps to better understand the process of price discovery in the cryptocurrency market. If one venue systematically reacts to the new information faster than other exchanges, it can reflect its role in price discovery. In that case, new information is incorporated into prices first on one venue, while the other exchanges act as receivers of a newly discovered price. On the other hand, studying how shocks propagate across venues can provide useful insights for risk management and has potential applications in the financial industry. Understanding the direction, strength, and speed of risk transmission between exchanges enables market participants to adapt their strategies to changing conditions in the volatile cryptocurrency market. Traders can use such information when choosing hedging parameters. Market makers can rely on it to manage quotes, inventory risk, and adverse selection. Exchanges can refine their risk control mechanisms and liquidation procedures. This is especially important in an environment characterized by leverage and a high share of automated trading, where an initial price movement can trigger liquidation cascades, worsen hedging conditions, and increase intraday volatility.
+
+The aforementioned features dictate the need for the use of tick data in this thesis because of the microstructural nature of some of the features. The use of aggregated data can smooth out short-term price discrepancies. Therefore this thesis uses tick data and employs methods robust to the features of such data (asynchronous observations) . 
+
+\section{Objectives}
+
+Quantifying the direction and speed of volatility shock propagation across major CEX venues and producing estimates of continuous-time lead-lag in price moves (HRY) and event-time contagion of shocks (multivariate Hawkes process).
+
+\begin{enumerate}
+  \item Estimating cross-exchange dependence and lead-lag under asynchronous timestamps (HY / HRY).
+  \item Defining shock events and fitting of a multivariate Hawkes process to quantify directed transmission and decay.
+  \item Performing robustness checks: alternative sampling granularities, alternative shock definitions, additional trading pairs.
+\end{enumerate}
+
+\section{Research Contribution}
+
+The thesis develops a unified empirical approach to high-frequency, multi-venue volatility and price dynamics, built directly from tick-level trade data. 
+
+The lead-lag part can be read as evidence on which exchange tends to lead or follow at short horizons and how those roles evolve, including across rolling windows, while the Hawkes part describes how shocks reallocate intensity across the network rather than as independent bursts on each venue. For applied work, the results are relevant to questions of venue choice, the timing of execution, and intraday risk management when positions are split across or hedged on several centralized markets.
+
+In practice, the thesis reports rolling lead-lag paths for each exchange pair (for example \(\hat{\vartheta}_{\text{Binance}\rightarrow\text{OKX}}(t)\) over time), tables of Hawkes excitation \(\alpha_{k\ell}\) and decay times \(1/\beta_{k\ell}\).
+
+\section{Hypotheses}
+
+The following hypotheses are tested.
+
+\textbf{H1.} There are consistent lead-lag relationships between the largest CEXs.
+
+It is expected that reaction to the new information does not happen simultaneously across venues and some venues act as systematic leaders, while others act as receivers.
+
+\textbf{H2.} Regimes can be identified in lead-lag relationships between exchanges.
+
+It is expected that over different periods of observation, including periods of changing volatility and trading intensity, both the estimated value of the lag and the leadership direction may vary.
+
+\textbf{H3.} The aggressive side of the trade affects transmission of a volatility shock.
+
+It is expected that trades initiated by buyers and trades initiated by sellers can lead to different reactions at the other exchanges.
+
+\textbf{H4.} Price impulse transmission and volatility shock propagation across exchanges take place over short time horizons.
+
+It is expected that the effect of a shock is observed within a short interval and then decays rapidly.
+
+
+% --- LITERATURE REVIEW ---
+\chapter{LITERATURE REVIEW}
+
+The study of shock transmission across cryptocurrency exchanges requires understanding of four important areas of literature. The first area concerns the measurement and modeling of volatility as a time-varying object. The second examines price discovery and lead-lag relationships in fragmented markets where the same or closely related instruments trade across multiple venues. The third develops methods for high-frequency data observed at irregular and asynchronous timestamps. The fourth studies event-driven transmission using self-exciting point processes, which provide a framework for modeling shock transmission.
+
+A starting point for empirical work on volatility is the observation that large price changes tend to be followed by periods of elevated volatility. Engle~\cite{engle1982arch} formalized this idea through the ARCH model, in which conditional variance depends on past innovations. Engle~\cite{engle2002dcc} extended this logic to a multivariate environment through the Dynamic Conditional Correlation model, allowing correlations between assets to vary over time. These models are important because they provide the language of changing volatility regimes and time-varying dependence. However, they are usually formulated for regularly spaced observations and therefore do not directly address the high-frequency microstructure context of this thesis, where trades arrive irregularly and asynchronously across exchanges.
+
+Another important approach is based on realized volatility. Instead of treating volatility as something that can only be estimated indirectly through a model, realized-volatility methods measure it directly from high-frequency price changes. Barndorff-Nielsen and Shephard~\cite{barndorffshephard2002realizedvol,barndorffshephard2002quadvar} show that intraday returns can be used to estimate how much the price varies over a given period. In the present thesis, this is relevant because one of the shock definitions is based on unusually high realized volatility within short time intervals (realized-volatility events). At the same time, realized measures are sensitive to sampling frequency, market microstructure noise, and the way high-frequency observations are aggregated. This is one reason why this thesis tests different shock definitions including one based on returns, one based on a series of trades with the same aggressive side and volume-based approach rather than relying on volatility alone.
+
+The second area of literature concerns price discovery in fragmented markets. Hasbrouck~\cite{hasbrouck1995} provides a classic framework for studying price discovery when the same asset is traded on several venues. The key idea is to measure which market contributes more to incorporating new information into prices. This idea is central for the interpretation of lead-lag relationships: if one venue systematically incorporates information earlier than others, it can be viewed as playing a larger role in price discovery. In cryptocurrency markets, this question is especially relevant because similar or identical instruments trade simultaneously across exchanges, while market frictions prevent prices across venues from adjusting instantaneously.
+
+Several studies apply this logic to cryptocurrency markets. Brandvold et al.~\cite{brandvold2015} study price discovery across Bitcoin exchanges and show that different venues contribute unequally to the price discovery process. Makarov and Schoar~\cite{makarovschoar2019,makarovschoar2020} document persistent price deviations and arbitrage frictions in cryptocurrency markets, showing that the Law of One Price does not hold perfectly even for highly traded crypto assets. This provides an economic motivation for studying transmission across exchanges because arbitrage constraints and uneven liquidity across venues can cause shocks to be reflected with short delays rather than simultaneously. Other work studies price discovery between spot and futures markets. Baur and Dimpfl~\cite{baurdimpfl2019}, Alexander and Heck~\cite{alexanderheck2020}, Aleti and Mizrach~\cite{aletimizrach2021}, and Hung et al.~\cite{hung2021} examine how information is incorporated across Bitcoin spot and futures markets. These studies are relevant because they examine where new information is first reflected in cryptocurrency prices. However, they usually focus on broader price-discovery relationships rather than tick-level transmission between centralized perpetual futures exchanges.
+
+The third area of literature addresses the problem created by high-frequency data: observations from different venues do not arrive at the same timestamps. A naive solution would be to synchronize prices through previous-tick interpolation, or other matching rules. However, such transformations can generate artificial lead-lag relationships. Hayashi and Yoshida~\cite{hayashiyoshida2005} propose a covariance estimator for non-synchronously observed diffusion processes based on overlapping intervals of price increments. This makes it possible to estimate covariation without forcing observations onto a common time grid. Griffin and Oomen~\cite{griffinoomen2011} further show that covariance estimation with high-frequency data can be distorted by non-synchronous trading and market microstructure noise. This reinforces the need for methods designed specifically for irregularly observed prices.
+
+Hoffmann, Rosenbaum, and Yoshida~\cite{hoffmann2013} build directly on this framework and estimate the lead-lag parameter from non-synchronous observations. The lead-lag parameter is estimated by maximizing a contrast function based on Hayashi--Yoshida covariation over a grid of candidate shifts. This is the methodological foundation for the lead-lag part of the present thesis.
+
+The aggressive side of trades is also important from a market microstructure perspective. A trade is not only characterized by its size, but also by whether it is buyer-initiated or seller-initiated. The difference between buyer-initiated and seller-initiated trading is commonly interpreted as signed order flow or order-flow imbalance, which captures net buying or selling pressure. Order flow has been shown to contain information relevant for short-run price dynamics and price discovery. For example, Berger et al.~\cite{berger2008} study high-frequency foreign exchange data and define order flow through buyer-initiated and seller-initiated trading. Cont, Kukanov, and Stoikov~\cite{contkukanovstoikov2014} show that short-run price changes are strongly related to order-flow imbalance at the best bid and ask. Lillo and Farmer~\cite{lillofarmer2004} show that order signs are persistent, meaning that buy-initiated and sell-initiated trades tend to cluster over time. This motivates the same-side-run shock definition used in this thesis. In cryptocurrency markets, Koutmos and Wei~\cite{koutmoswei2023} show that order imbalance is informative for Bitcoin crash risk, which suggests that directional trading pressure is relevant for short-run market instability. Therefore, separating buy- and sell-initiated shocks allows the thesis to test whether shock transmission depends not only on the occurrence of large trades or volatility events, but also on the direction of liquidity-taking pressure.
+
+The fourth area of literature studies transmission as an event-driven process. Hawkes~\cite{hawkes1971} introduced self-exciting and mutually exciting point processes in which the occurrence of an event increases the short-run intensity of future events. Hawkes and Oakes~\cite{hawkesoakes1974} provide the cluster representation of such processes, which is useful for interpreting event cascades. In a multivariate Hawkes model, a shock on one exchange can raise the conditional intensity of shocks on another exchange, making the framework naturally suited for directed shock transmission. The excitation parameter measures the strength of the effect, while the decay parameter determines how quickly the effect disappears.
+
+Hawkes processes have become widely used in financial high-frequency applications. Bacry, Mastromatteo, and Muzy~\cite{bacry2015hawkesfinance} provide an overview of how Hawkes processes are used in market microstructure, including order flow, price changes, market impact, and event clustering. Bacry and Muzy~\cite{bacrymuzy2016} develop second-order statistics and nonparametric estimation methods for Hawkes processes, showing how such models can be estimated and interpreted in high-frequency environments. In this thesis, the Hawkes framework treats volatility shocks as discrete events and estimates directed excitation effects between exchanges. This makes it possible to test whether shocks on one venue increase the short-run likelihood of shocks on another venue.
+
+The connectedness literature provides another way to think about transmission across markets. Barun\'{\i}k and K\v{r}ehl\'{\i}k~\cite{barunik2018} propose a frequency-domain connectedness framework that decomposes spillovers by horizon. This is relevant for the present study because one of the core hypotheses is that price impulse transmission and volatility shock propagation happen over short horizons. While their framework is not event-based, it motivates separating fast transmission from slower dependence. Crypto-specific connectedness studies, such as Giudici and Pagnottoni~\cite{giudici2019,giudici2020} and Ji et al.~\cite{ji2021}, examine spillovers and connectedness across Bitcoin markets. These studies show that cryptocurrency exchanges should not be treated as independent markets, because price and volatility movements can spill over across venues. However, much of this literature uses aggregated returns or volatility measures, whereas this thesis focuses on tick-level dynamics and short-horizon event propagation.
+
+Finally, the cryptocurrency market has features that make it especially suitable for studying inter-venue shock transmission. Trading is fragmented across exchanges, leverage is widely used, liquidity conditions differ across venues, and the composition of market participants may differ across exchanges. These frictions mean that identical instruments can react to information at slightly different speeds. Mark, Sila, and Weber~\cite{mark2022} study endogeneity in cryptocurrency markets. This is relevant for the Hawkes part of this thesis because the model tests whether shocks arise independently or are partly triggered by previous shocks on the same or other exchanges. This connects naturally to the Hawkes part of the thesis, where the objective is not only to measure co-movement but also to quantify whether shocks generate further shocks across venues.
+
+The literature reviewed above motivates the use of HRY lead-lag estimation and multivariate Hawkes modeling in this thesis. The HRY approach is motivated by the need to estimate lead-lag relationships from non-synchronous tick data, while the multivariate Hawkes framework is motivated by the need to model directed shock propagation and its decay. The contribution of this thesis is to combine these two perspectives in a single empirical study of BTC/USDT perpetual futures across Binance, OKX, and Bybit.
+
+% --- DATA ---
+\chapter{DATA}
+
+This work employs trade-level BTC/USDT perpetual-futures data from Binance, OKX, and Bybit. The sample covers 304 trading days in 2025, from January 1 to October 31. Across these three venues, the raw dataset contains \(2{,}215{,}408{,}197\) observations. Each observation includes timestamp, price, volume, and the aggressive side of the trade, that is, an indicator of whether the trade was initiated by the buyer or the seller. After preprocessing, timestamps have \(100\)-microsecond granularity.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Observation counts for the main BTC/USDT perpetual-futures sample}
+  \label{tab:data_sources_counts}
+  {\setlength{\tabcolsep}{6pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.2cm}r@{}}
+    \toprule
+    Source & Observations \\
+    \midrule
+    \href{https://data.binance.vision/?prefix=data/futures/um/monthly/trades/BTCUSDT/}{Binance} & 1,010,042,558 \\
+    \href{https://www.okx.com/historical-data}{OKX} & 653,524,601 \\
+    \href{https://public.bybit.com/trading/BTCUSDT/}{Bybit} & 551,841,038 \\
+    \midrule
+    \textit{Total (all exchanges)} & 2,215,408,197 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \caption{Illustrative head of the dataset}
+  \label{tab:data_head_example}
+  {\setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.1}
+  \begin{tabular}{@{}r>{\raggedright\arraybackslash}p{4.6cm}r r l l@{}}
+    \toprule
+    \texttt{timestamp} & \texttt{tradeid} & \texttt{price} & \texttt{size} & \texttt{is\_buyer\_maker} & \texttt{exchange} \\
+    \midrule
+    17356896000510 & 5793017800 & 93548.8 & 0.036 & false & Binance \\
+    17356896003830 & 1216800975 & 93579.1 & 0.3 & true & OKX \\
+    17356896000974 & e807b277-6d22-5f60-a520-\dots & 93530.0 & 0.003 & true & Bybit \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+In the Robustness section, the following additional instruments are analyzed: spot BTC/USDT, ETH/USDT perpetual futures, and XRP/USDT perpetual futures. The sample for this part covers only the period from October 1 to October 31, 2025.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Observation counts for robustness samples (October 2025)}
+  \label{tab:data_robustness_counts}
+  {\setlength{\tabcolsep}{6pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.4cm}r@{}}
+    \toprule
+    Sample & Source & Observations \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textit{Spot BTC/USDT}} \\
+    & \href{https://data.binance.vision/?prefix=data/spot/monthly/trades/BTCUSDT/}{Binance} & 145,191,072 \\
+    & \href{https://www.okx.com/historical-data}{OKX} & 25,565,698 \\
+    & \href{https://public.bybit.com/trading/BTCUSDT/}{Bybit} & 25,930,860 \\
+    & \textit{Total} & 196,687,630 \\
+    \addlinespace[0.4em]
+    \multicolumn{3}{@{}l}{\textit{ETH/USDT perpetual futures}} \\
+    & \href{https://data.binance.vision/?prefix=data/futures/um/monthly/trades/ETHUSDT/}{Binance} & 134,921,515 \\
+    & \href{https://www.okx.com/historical-data}{OKX} & 29,685,307 \\
+    & \href{https://public.bybit.com/trading/ETHUSDT/}{Bybit} & 30,557,570 \\
+    & \textit{Total} & 195,164,392 \\
+    \addlinespace[0.4em]
+    \multicolumn{3}{@{}l}{\textit{XRP/USDT perpetual futures}} \\
+    & \href{https://data.binance.vision/?prefix=data/futures/um/monthly/trades/XRPUSDT/}{Binance} & 75,443,785 \\
+    & \href{https://www.okx.com/historical-data}{OKX} & 7,392,170 \\
+    & \href{https://public.bybit.com/trading/XRPUSDT/}{Bybit} & 12,041,285 \\
+    & \textit{Total} & 94,877,240 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+% --- METHODOLOGY ---
+\chapter{METHODOLOGY}
+
+\section{Motivation for the Methodological Choice}
+
+As trade data is used, it is necessary to employ a methodology that can properly handle asynchronous timestamps. Under these conditions, the approach proposed by Hoffmann, Rosenbaum, and Yoshida was chosen. This method uses the Hayashi-Yoshida covariance estimator as a contrast function, with the lead-lag parameter estimated at the value that maximizes it over a grid of candidate lags. This makes it possible to estimate lead-lag relationships without forcing the observations to be synchronized, for example through time bins.
+In addition, an important objective of this thesis is to measure how volatility shocks are transmitted from one venue to another. For this purpose, a methodology based on the multivariate Hawkes process is employed. The use of a multivariate Hawkes process makes it possible to construct a directional map of risk transmission, showing how the occurrence of shock events on other exchanges increases the probability of a shock event at a certain exchange. Furthermore, the decay time of this effect can be assessed.
+Overall, this thesis uses two complementary approaches at the same time:
+in continuous time, lead-lag in price movements is analyzed via the HRY approach;
+in event time, shock transmission is measured via a multivariate Hawkes process.
+
+\section{Lead-Lag Estimation}
+
+The lead-lag part of the methodology follows the Hoffmann-Rosenbaum-Yoshida approach and is applied to pairs of exchange-level price processes. For two processes \((X_t,Y_t)\), lead-lag is represented by a parameter \(\vartheta\in\mathbb{R}\). The idea is that one process may have to be shifted in time for the two series to be aligned. Formally, \((X_t,Y_t)\) reproduces lead-lag if there exists such a \(\vartheta\) that
+\[
+\bigl(X_t,\; Y_{t+\vartheta}\bigr)
+\]
+is a semimartingale with respect to a certain filtration. The parameter \(\vartheta\) is the lead-lag parameter. In this convention, \(\vartheta>0\) means that \(X\) leads \(Y\) by \(\vartheta\), while \(\vartheta<0\) means that \(Y\) leads \(X\) by \(|\vartheta|\).
+
+For each venue \(k\), trades \((t_i^{(k)},p_i^{(k)})\) are observed at irregular times. The empirical price process is constructed from log-price observations,
+\[
+X^{(k)}_{t_i} = \log p_i^{(k)}.
+\]
+The original event times are kept, and the observations are not forced into common time bins. This is important because synchronization by fixed bins can discard part of the timing information that is needed for millisecond-scale lead-lag estimation.
+
+For two venues \(A\) and \(B\), define the observation intervals as
+\( I_i^A=(t_{i-1}^A, t_{i}^A] \) and \( I_j^B=(t_{j-1}^B, t_{j}^B] \):
+\[
+\widehat{[X^A,X^B]}_{HY} = \sum_{i,j} \Delta X_i^A\, \Delta X_j^B\,\mathbf{1}\{I_i^A \cap I_j^B \neq \emptyset\}.
+\]
+This is the Hayashi-Yoshida covariance estimator. It uses only increments with overlapping observation intervals, which makes it suitable for non-synchronous high-frequency data. In this thesis, it serves as the building block for the HRY contrast function.
+
+A contrast function \(U_n(\vartheta)\) is computed by applying the HY-type covariation estimator to \(X^A\) and the shifted process \(X^B_{\cdot+\vartheta}\). The lead-lag estimate is then given by the shift that maximizes the absolute value of this contrast:
+\[
+\hat{\vartheta} = \arg\max_{\vartheta \in \mathcal{G}} |U_n(\vartheta)|,
+\]
+where \(\mathcal{G}\) is a finite grid of candidate lags. The grid used in the empirical analysis is
+\[
+\mathcal{G} = \{-50\,\text{ms}, -49\,\text{ms}, \ldots, 0, \ldots, 49\,\text{ms}, 50\,\text{ms}\}.
+\]
+The sign of the selected value is then interpreted according to the ordering of the exchange pair. Thus, for a pair written as \(A\) versus \(B\), a positive estimate means that \(A\) leads \(B\), while a negative estimate means that \(B\) leads \(A\).
+
+
+
+
+\section{Shock Identification and Kernel Parameter Estimation}
+
+The main Hawkes specification is estimated jointly for three exchanges (Binance, OKX, Bybit) as a single directed multivariate system (three event types, one per venue). A six-dimensional case uses aggressive buys and aggressive sells on each exchange separately. In both cases,
+\[
+\lambda_k(t)=\mu_k+\sum_{\ell=1}^{d}\int_0^t \varphi_{k\ell}(t-s)\,dN_\ell(s),\qquad
+\varphi_{k\ell}(u)=\alpha_{k\ell}\beta e^{-\beta u}\mathbf{1}_{u>0},
+\]
+where \(d=3\) in the combined model and \(d=6\) in the model that separates aggressive buys and aggressive sells. In this parameterization, \(\alpha_{k\ell}\) is the branching weight (reproduction ratio) from source process \(\ell\) to target process \(k\), while \(\beta\) is the decay rate. The corresponding decay time is \(1/\beta\), half-life is \(\log(2)/\beta\), and the instantaneous jump at the event time is \(\alpha_{k\ell}\beta\).
+
+For each shock definition, the decay parameter is selected by a profile search over \(\mathcal{B}=\{0.005,0.01,0.02,0.05,0.1,0.2,0.3,0.5,0.8,1,2,5\}\). Window-level Hawkes fitting is performed with least-squares method, while candidate \(\beta\) values are ranked by log-likelihood score on the common overlap window. After \(\hat{\beta}\) is fixed, \(\mu_k\) and \(\alpha_{k\ell}\) are estimated in each window; reported matrices are medians over windows in which estimation converged. In exponential-kernel mode, this implies a constant reported decay matrix \((\beta_{k\ell})\), with all entries equal to \(\hat{\beta}\) for the given specification.
+
+Events are defined under several alternative rules. For each rule, the same joint Hawkes system is estimated for the full set of point processes, with interaction dimension \(3\times3\) in the per-exchange specification (3D) and \(6\times6\) when each exchange contributes separate buy and sell dimensions (6D):
+\begin{enumerate}
+  \item return-jump shocks: \(|r_t|>\theta_r\), where \(r_t\) is trade-level log-return and \(\theta_r\) is an exchange-specific upper quantile threshold;
+  \item realized-volatility shocks: \(RV_t>\theta_{RV}\) on short fixed bins, where \(RV_t\) is bin-level realized variance and \(\theta_{RV}\) is an exchange-specific upper quantile threshold;
+  \item same-side run shocks: first time a run of consecutive aggressive trades on the same side reaches a fixed run length;
+  \item large aggressive buy shocks: aggressive buy trades with size above a high exchange-specific quantile threshold;
+  \item large aggressive sell shocks: aggressive sell trades with size above a high exchange-specific quantile threshold.
+\end{enumerate}
+
+For each shock definition, the estimation reports the baseline intensity vector \((\mu_k)\), the excitation matrix \((\alpha_{k\ell})\), the decay matrix \((\beta_{k\ell})\), and the branching (reproduction) matrix.
+
+\medskip
+\noindent
+The analysis uses the Hawkes specification grid, meaning that for each rule the shock thresholds are taken from a fixed grid of quantiles or run lengths. The joint model is estimated in the \(3\)-dimensional per-exchange form (3D) and in the \(6\)-dimensional per-exchange-and-side form (6D).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Shock definitions on the Hawkes specification grid.}
+  \label{tab:hawkes_spec_grid}
+  {\setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
+    \toprule
+    Definition & Threshold parameter & Grid \\
+    \midrule
+    Return jump & \(|r_t|>\theta_r\) & \(q_r\in\{0.95,0.99,0.999,0.9999\}\) \\
+    Realized volatility & \(RV_t>\theta_{RV},\ \Delta=1s\) & \(q_{RV}\in\{0.95,0.99,0.999,0.9999\}\) \\
+    Same-side run & first hit at run length \(L\) & \(L\in\{5,10,25,50\}\) \\
+    Large aggressive buy & size \(>\theta^{buy}_{q}\) & \(q\in\{0.95,0.99,0.999,0.9999\}\) \\
+    Large aggressive sell & size \(>\theta^{sell}_{q}\) & \(q\in\{0.95,0.99,0.999,0.9999\}\) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+In this thesis, the implementation uses \(24\)-hour rolling windows, requires at least \(200\) events in each dimension, and uses at most \(120{,}000\) events per dimension.
+
+For realized-volatility rules, thresholds are computed on non-empty one-second bins only
+
+% ---  RESULTS ---
+\chapter{RESULTS}
+
+\section{HRY}
+
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Pairwise HRY lead-lag summary for the main BTC/USDT perpetual-futures sample.}
+  \label{tab:hry_pairwise_summary_new_run}
+  \IfFileExists{Outputs/Outputs_HRY/output_hry_main_btc_perp/hry_pairwise_summary_table.tex}{%
+    \input{Outputs/Outputs_HRY/output_hry_main_btc_perp/hry_pairwise_summary_table.tex}%
+  }{%
+    \fbox{\scriptsize Pairwise HRY summary table not available.}%
+  }
+\end{table}
+
+The estimates indicate a clear short-horizon ordering between the three exchanges. In all three pairs, the estimated lag is negative, meaning that the second exchange in the pair leads the first one. OKX leads Binance by 25~ms, Bybit leads Binance by 36~ms, and Bybit leads OKX by 12~ms. This implies the following ordering in the main BTC/USDT perpetual-futures sample: Bybit reacts first, OKX follows, and Binance reacts last.
+
+The estimated lags are small in absolute value, but this is expected in a high-frequency setting. At the level of tick data, delays of several tens of milliseconds can still be meaningful because prices across major exchanges are updated almost continuously.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_contrast_curve_binance_vs_okx.pdf}
+  \caption{HRY contrast curve for Binance vs OKX.}
+  \label{fig:hry_contrast_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_contrast_curve_binance_vs_bybit.pdf}
+  \caption{HRY contrast curve for Binance vs Bybit.}
+  \label{fig:hry_contrast_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_contrast_curve_okx_vs_bybit.pdf}
+  \caption{HRY contrast curve for OKX vs Bybit.}
+  \label{fig:hry_contrast_okx_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_rolling_lead_lag_binance_vs_okx.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs OKX.}
+  \label{fig:hry_rolling_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_rolling_lead_lag_binance_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs Bybit.}
+  \label{fig:hry_rolling_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_rolling_lead_lag_okx_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for OKX vs Bybit.}
+  \label{fig:hry_rolling_okx_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_transition_probabilities_binance_vs_okx.pdf}
+  \caption{Regime transition probabilities for Binance vs OKX.}
+  \label{fig:hry_regime_transition_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_transition_probabilities_binance_vs_bybit.pdf}
+  \caption{Regime transition probabilities for Binance vs Bybit.}
+  \label{fig:hry_regime_transition_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_transition_probabilities_okx_vs_bybit.pdf}
+  \caption{Regime transition probabilities for OKX vs Bybit.}
+  \label{fig:hry_regime_transition_okx_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_shares_binance_vs_okx.pdf}
+  \caption{Distribution of lag states for Binance vs OKX.}
+  \label{fig:hry_regime_shares_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_shares_binance_vs_bybit.pdf}
+  \caption{Distribution of lag states for Binance vs Bybit.}
+  \label{fig:hry_regime_shares_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_shares_okx_vs_bybit.pdf}
+  \caption{Distribution of lag states for OKX vs Bybit.}
+  \label{fig:hry_regime_shares_okx_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_persistence_binance_vs_okx.pdf}
+  \caption{Persistence probability by lag state for Binance vs OKX.}
+  \label{fig:hry_regime_persistence_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_persistence_binance_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for Binance vs Bybit.}
+  \label{fig:hry_regime_persistence_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_state_persistence_okx_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for OKX vs Bybit.}
+  \label{fig:hry_regime_persistence_okx_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_run_lengths_binance_vs_okx.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs OKX.}
+  \label{fig:hry_regime_runlength_binance_okx}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_run_lengths_binance_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs Bybit.}
+  \label{fig:hry_regime_runlength_binance_bybit}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_regime_run_lengths_okx_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for OKX vs Bybit.}
+  \label{fig:hry_regime_runlength_okx_bybit}
+\end{figure}
+
+The rolling-window estimates show that the lead-lag relationship is not perfectly constant over time. The full-sample estimates indicate a stable average ordering between exchanges, but the rolling paths reveal changes in the precise millisecond lag across windows. This suggests that leadership is persistent in direction, but not fixed in exact magnitude.
+
+The regime-transition and persistence results support this interpretation. The observed regimes are better understood as switches between several millisecond-scale lag states rather than as regimes tied mechanically to fixed hours, days, or months. This supports H2, because the estimated lag values display persistent state-like behavior over consecutive windows, while also showing that leadership should not be interpreted as permanent or deterministic.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_main_btc_perp/figures/hry_hourly_covariance_profiles.pdf}
+  \caption{Hourly profile of the HRY covariance estimator across exchange pairs.}
+  \label{fig:hry_hourly_covariance_profiles}
+\end{figure}
+
+Figure~\ref{fig:hry_hourly_covariance_profiles} shows how the Hayashi--Yoshida covariance estimator changes throughout the day for each pair of exchanges. The initial expectation was that these hourly profiles would reveal clear regimes in the strength of dependence between venues. Some evidence of this is visible: the covariance is not constant, and there are periods when its values are higher.
+
+However, this is not the main regime structure observed in the results. The hourly pattern is present only partly and does not form a clean or stable separation between high- and low-dependence periods. Instead, regimes appear more clearly as switches between different millisecond-scale lag states. In other words, the data do not mainly show regimes tied to fixed hours of the day, week, or month. Rather, they show that the leading relationship itself moves between several persistent lag values.
+
+\clearpage
+\section{Hawkes}
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/hawkes_results.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/hawkes_results.tex}%
+}{%
+\begin{table}[htbp]
+  \centering\small\caption{Hawkes threshold summary table not available.}
+\end{table}%
+}
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/hawkes_event_definition.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/hawkes_event_definition.tex}%
+}{%
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \caption{Hawkes pairwise excitation summary not available.}
+\end{table}%
+}
+
+The following tables report the direction of Hawkes excitation under different shock definitions. The key comparison is between $\alpha_{A \to B}$ and $\alpha_{B \to A}$. If $\alpha_{A \to B}$ is larger, shocks on exchange~A have a stronger effect on the future shock intensity of exchange~B than shocks on~B have on exchange~A. Therefore, the reported leader should be understood as the exchange with stronger conditional excitation, rather than as evidence of direct causal influence.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}{%
+    \includegraphics[width=\textwidth]{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}%
+  }{%
+    \fbox{\scriptsize Event-count figure not available.}%
+  }
+  \caption{Event counts by shock-definition specification and exchange.}
+  \label{fig:hawkes_event_counts_by_definition_exchange}
+\end{figure}
+
+Figure~\ref{fig:hawkes_event_counts_by_definition_exchange} helps explain why the estimated direction can change across definitions. With stricter thresholds, event counts are lower and directional estimates are more sensitive to individual bursts, while denser specifications generally produce smoother directional patterns.
+
+\newcommand{\HawkesShockSpecTripletSingleFromBase}[3]{%
+  \IfFileExists{#1/#2/visuals/11_event_counts_by_definition_exchange.png}{%
+    \IfFileExists{#1/#2/visuals/13_alpha_heatmaps_by_definition.png}{%
+      \begin{figure}[p]
+        \centering
+        \begin{minipage}[t]{0.49\textwidth}
+          \centering
+          \includegraphics[width=\linewidth]{#1/#2/visuals/11_event_counts_by_definition_exchange.png}%
+        \end{minipage}\hfill
+        \begin{minipage}[t]{0.49\textwidth}
+          \centering
+          \includegraphics[width=\linewidth]{#1/#2/visuals/13_alpha_heatmaps_by_definition.png}%
+        \end{minipage}
+        \caption{#3}
+      \end{figure}
+    }{}%
+  }{}%
+}
+
+\newcommand{\HawkesShockSpecTripletFromBase}[3]{%
+  \HawkesShockSpecTripletSingleFromBase{#1/3d}{#2}{#3}%
+  \HawkesShockSpecTripletSingleFromBase{#1/6d}{#2}{#3 (6D)}%
+}
+
+\newcommand{\HawkesShockSpecTriplet}[2]{%
+  \HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_main_btc_perp}{#1}{#2}%
+}
+
+\HawkesShockSpecTriplet{return_jump_q0p95}{Return-jump shocks (\(q=0.95\))}
+\HawkesShockSpecTriplet{realized_volatility_q0p95}{Realized-volatility shocks (\(q=0.95\))}
+\HawkesShockSpecTriplet{same_side_run_L5}{Same-side-run shocks (\(L=5\))}
+\HawkesShockSpecTriplet{large_buy_q0p95}{Large-buy shocks (\(q=0.95\))}
+\HawkesShockSpecTriplet{large_sell_q0p95}{Large-sell shocks (\(q=0.95\))}
+
+Taken together, the main-sample Hawkes outputs support directed shock propagation across venues, but not a single invariant leadership hierarchy. Across definitions, Binance often appears as a receiver of shocks, while the relative strength between OKX and Bybit is more specification-dependent.
+
+
+
+\clearpage
+\chapter{ROBUSTNESS}
+\section{HRY}
+\subsection{Spot BTC}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Pairwise HRY lead-lag summary for spot BTC.}
+  \label{tab:hry_pairwise_summary_spot_btc}
+  \IfFileExists{Outputs/Outputs_HRY/output_hry_spot_btc/hry_pairwise_summary_table.tex}{%
+    \input{Outputs/Outputs_HRY/output_hry_spot_btc/hry_pairwise_summary_table.tex}%
+  }{%
+    \fbox{\scriptsize Pairwise HRY summary table not available (spot BTC).}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_contrast_curve_binance_vs_okx.pdf}
+  \caption{HRY contrast curve for Binance vs OKX (spot BTC).}
+  \label{fig:hry_contrast_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_contrast_curve_binance_vs_bybit.pdf}
+  \caption{HRY contrast curve for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_contrast_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_contrast_curve_okx_vs_bybit.pdf}
+  \caption{HRY contrast curve for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_contrast_okx_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_rolling_lead_lag_binance_vs_okx.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs OKX (spot BTC).}
+  \label{fig:hry_rolling_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_rolling_lead_lag_binance_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_rolling_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_rolling_lead_lag_okx_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_rolling_okx_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_transition_probabilities_binance_vs_okx.pdf}
+  \caption{Regime transition probabilities for Binance vs OKX (spot BTC).}
+  \label{fig:hry_regime_transition_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_transition_probabilities_binance_vs_bybit.pdf}
+  \caption{Regime transition probabilities for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_regime_transition_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_transition_probabilities_okx_vs_bybit.pdf}
+  \caption{Regime transition probabilities for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_regime_transition_okx_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_shares_binance_vs_okx.pdf}
+  \caption{Distribution of lag states for Binance vs OKX (spot BTC).}
+  \label{fig:hry_regime_shares_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_shares_binance_vs_bybit.pdf}
+  \caption{Distribution of lag states for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_regime_shares_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_shares_okx_vs_bybit.pdf}
+  \caption{Distribution of lag states for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_regime_shares_okx_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_persistence_binance_vs_okx.pdf}
+  \caption{Persistence probability by lag state for Binance vs OKX (spot BTC).}
+  \label{fig:hry_regime_persistence_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_persistence_binance_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_regime_persistence_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_state_persistence_okx_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_regime_persistence_okx_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_run_lengths_binance_vs_okx.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs OKX (spot BTC).}
+  \label{fig:hry_regime_runlength_binance_okx_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_run_lengths_binance_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs Bybit (spot BTC).}
+  \label{fig:hry_regime_runlength_binance_bybit_spot}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_spot_btc/figures/hry_regime_run_lengths_okx_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for OKX vs Bybit (spot BTC).}
+  \label{fig:hry_regime_runlength_okx_bybit_spot}
+\end{figure}
+
+For spot BTC, the robustness HRY diagnostics remain consistent with the main-sample interpretation. The pairwise sign pattern preserves the same leader-follower ordering, while rolling and regime figures show that the exact lag magnitude varies across windows rather than staying fixed.
+
+\clearpage
+\subsection{ETH Perpetual Futures}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Pairwise HRY lead-lag summary for ETH perpetual futures.}
+  \label{tab:hry_pairwise_summary_eth_perp}
+  \IfFileExists{Outputs/Outputs_HRY/output_hry_eth_perp/hry_pairwise_summary_table.tex}{%
+    \input{Outputs/Outputs_HRY/output_hry_eth_perp/hry_pairwise_summary_table.tex}%
+  }{%
+    \fbox{\scriptsize Pairwise HRY summary table not available (ETH perpetual futures).}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_contrast_curve_binance_vs_okx.pdf}
+  \caption{HRY contrast curve for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_contrast_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_contrast_curve_binance_vs_bybit.pdf}
+  \caption{HRY contrast curve for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_contrast_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_contrast_curve_okx_vs_bybit.pdf}
+  \caption{HRY contrast curve for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_contrast_okx_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_rolling_lead_lag_binance_vs_okx.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_rolling_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_rolling_lead_lag_binance_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_rolling_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_rolling_lead_lag_okx_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_rolling_okx_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_transition_probabilities_binance_vs_okx.pdf}
+  \caption{Regime transition probabilities for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_regime_transition_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_transition_probabilities_binance_vs_bybit.pdf}
+  \caption{Regime transition probabilities for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_transition_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_transition_probabilities_okx_vs_bybit.pdf}
+  \caption{Regime transition probabilities for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_transition_okx_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_shares_binance_vs_okx.pdf}
+  \caption{Distribution of lag states for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_regime_shares_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_shares_binance_vs_bybit.pdf}
+  \caption{Distribution of lag states for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_shares_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_shares_okx_vs_bybit.pdf}
+  \caption{Distribution of lag states for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_shares_okx_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_persistence_binance_vs_okx.pdf}
+  \caption{Persistence probability by lag state for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_regime_persistence_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_persistence_binance_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_persistence_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_state_persistence_okx_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_persistence_okx_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_run_lengths_binance_vs_okx.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs OKX (ETH perpetual futures).}
+  \label{fig:hry_regime_runlength_binance_okx_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_run_lengths_binance_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_runlength_binance_bybit_eth}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_eth_perp/figures/hry_regime_run_lengths_okx_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for OKX vs Bybit (ETH perpetual futures).}
+  \label{fig:hry_regime_runlength_okx_bybit_eth}
+\end{figure}
+
+For ETH perpetual futures, the same structure remains visible. Leadership direction is preserved relative to the main sample, but lag magnitudes vary over time, and regime statistics again point to persistent millisecond-scale states rather than one constant lag.
+
+\clearpage
+\subsection{XRP Perpetual Futures}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Pairwise HRY lead-lag summary for XRP perpetual futures.}
+  \label{tab:hry_pairwise_summary_xrp_perp}
+  \IfFileExists{Outputs/Outputs_HRY/output_hry_xrp_perp/hry_pairwise_summary_table.tex}{%
+    \input{Outputs/Outputs_HRY/output_hry_xrp_perp/hry_pairwise_summary_table.tex}%
+  }{%
+    \fbox{\scriptsize Pairwise HRY summary table not available (XRP perpetual futures).}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_contrast_curve_binance_vs_okx.pdf}
+  \caption{HRY contrast curve for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_contrast_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_contrast_curve_binance_vs_bybit.pdf}
+  \caption{HRY contrast curve for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_contrast_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_contrast_curve_okx_vs_bybit.pdf}
+  \caption{HRY contrast curve for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_contrast_okx_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_rolling_lead_lag_binance_vs_okx.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_rolling_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_rolling_lead_lag_binance_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_rolling_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_rolling_lead_lag_okx_vs_bybit.pdf}
+  \caption{Rolling HRY lead-lag estimate for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_rolling_okx_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_transition_probabilities_binance_vs_okx.pdf}
+  \caption{Regime transition probabilities for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_regime_transition_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_transition_probabilities_binance_vs_bybit.pdf}
+  \caption{Regime transition probabilities for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_transition_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_transition_probabilities_okx_vs_bybit.pdf}
+  \caption{Regime transition probabilities for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_transition_okx_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_shares_binance_vs_okx.pdf}
+  \caption{Distribution of lag states for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_regime_shares_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_shares_binance_vs_bybit.pdf}
+  \caption{Distribution of lag states for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_shares_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_shares_okx_vs_bybit.pdf}
+  \caption{Distribution of lag states for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_shares_okx_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_persistence_binance_vs_okx.pdf}
+  \caption{Persistence probability by lag state for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_regime_persistence_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_persistence_binance_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_persistence_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_state_persistence_okx_vs_bybit.pdf}
+  \caption{Persistence probability by lag state for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_persistence_okx_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_run_lengths_binance_vs_okx.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs OKX (XRP perpetual futures).}
+  \label{fig:hry_regime_runlength_binance_okx_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_run_lengths_binance_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for Binance vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_runlength_binance_bybit_xrp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{Outputs/Outputs_HRY/output_hry_xrp_perp/figures/hry_regime_run_lengths_okx_vs_bybit.pdf}
+  \caption{Mean and maximum run lengths by lag state for OKX vs Bybit (XRP perpetual futures).}
+  \label{fig:hry_regime_runlength_okx_bybit_xrp}
+\end{figure}
+
+For XRP perpetual futures, the estimates continue to support the same directional ordering despite instrument-specific variation in lag size. As in the other robustness samples, the rolling and state-based diagnostics indicate persistence in direction with time variation in exact delay.
+
+\subsection{Summary}
+
+The HRY robustness checks confirm the pattern found in the main BTC sample. For spot BTC, ETH perpetual futures, and XRP perpetual futures, the direction of the estimated lead-lag relationship remains the same: OKX leads Binance, Bybit leads Binance, and Bybit leads OKX. Although the exact size of the estimated lag differs across instruments, the direction and general scale of the estimates remain similar to those obtained for the main BTC perpetual-futures sample.
+
+This stability suggests that the HRY findings are not driven by one specific instrument or market segment.
+
+\clearpage
+\section{Hawkes}
+
+The robustness Hawkes subsections below are interpreted in the same way as the main sample: direction is inferred from pairwise excitation asymmetry, while stability diagnostics and event counts indicate how confidently each specification can be read.
+
+\subsection{Spot BTC}
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/hawkes_results.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/hawkes_results.tex}%
+}{%
+\begin{table}[htbp]
+  \centering\small\caption{Hawkes threshold summary table not available.}
+\end{table}%
+}
+
+\noindent\textit{Note: 'n/a' indicates that no Hawkes fit was estimated for this specification because the number of detected events was too low}\par
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/hawkes_event_definition.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/hawkes_event_definition.tex}%
+}{%
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \caption{Hawkes pairwise excitation summary not available.}
+\end{table}%
+}
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}{%
+    \includegraphics[width=\textwidth]{Outputs/Outputs_Hawkes/output_hawkes_spot_btc/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}%
+  }{%
+    \fbox{\scriptsize Event-count figure not available (spot BTC).}%
+  }
+  \caption{Event counts by shock-definition specification and exchange (spot BTC).}
+  \label{fig:hawkes_event_counts_by_definition_exchange_spot}
+\end{figure}
+
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{return_jump_q0p95}{Return-jump shocks (\(q=0.95\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{realized_volatility_q0p95}{Realized-volatility shocks (\(q=0.95\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{same_side_run_L5}{Same-side-run shocks (\(L=5\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_buy_q0p95}{Large-buy shocks (\(q=0.95\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_sell_q0p95}{Large-sell shocks (\(q=0.95\), spot BTC).}
+
+In spot BTC, cross-venue excitation is visible across several shock definitions, confirming that transmission is not limited to perpetual futures. At the same time, the strongest source venue changes across definitions, so the result is better interpreted as persistent interconnection rather than a fixed ranking.
+
+\clearpage
+\subsection{ETH Perpetual Futures}
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/hawkes_results.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/hawkes_results.tex}%
+}{%
+\begin{table}[htbp]
+  \centering\small\caption{Hawkes threshold summary table not available.}
+\end{table}%
+}
+
+\noindent\textit{Note: 'n/a' indicates that no Hawkes fit was estimated for this specification because the number of detected events was too low}\par
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/hawkes_event_definition.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/hawkes_event_definition.tex}%
+}{%
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \caption{Hawkes pairwise excitation summary not available.}
+\end{table}%
+}
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}{%
+    \includegraphics[width=\textwidth]{Outputs/Outputs_Hawkes/output_hawkes_eth_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}%
+  }{%
+    \fbox{\scriptsize Event-count figure not available (ETH perpetual futures).}%
+  }
+  \caption{Event counts by shock-definition specification and exchange (ETH perpetual futures).}
+  \label{fig:hawkes_event_counts_by_definition_exchange_eth_robust}
+\end{figure}
+
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{return_jump_q0p95}{Return-jump shocks (\(q=0.95\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{realized_volatility_q0p95}{Realized-volatility shocks (\(q=0.95\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{same_side_run_L5}{Same-side-run shocks (\(L=5\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_buy_q0p95}{Large-buy shocks (\(q=0.95\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_sell_q0p95}{Large-sell shocks (\(q=0.95\), ETH perpetual futures).}
+
+For ETH perpetual futures, the Hawkes outputs again show directed propagation, but direction and decay remain specification-sensitive. This matches the main-sample reading: transmission is present, while precise source-target dominance depends on the shock definition.
+
+\clearpage
+\subsection{XRP Perpetual Futures}
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/hawkes_results.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/hawkes_results.tex}%
+}{%
+\begin{table}[htbp]
+  \centering\small\caption{Hawkes threshold summary table not available.}
+\end{table}%
+}
+
+\noindent\textit{Note: 'n/a' indicates that no Hawkes fit was estimated for this specification because the number of detected events was too low}\par
+
+\IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/hawkes_event_definition.tex}{%
+\input{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/hawkes_event_definition.tex}%
+}{%
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \caption{Hawkes pairwise excitation summary not available.}
+\end{table}%
+}
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}{%
+    \includegraphics[width=\textwidth]{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp/3d/visuals/11_event_counts_by_definition_exchange_all_specs.png}%
+  }{%
+    \fbox{\scriptsize Event-count figure not available (XRP perpetual futures).}%
+  }
+  \caption{Event counts by shock-definition specification and exchange (XRP perpetual futures).}
+  \label{fig:hawkes_event_counts_by_definition_exchange_xrp_robust}
+\end{figure}
+
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{return_jump_q0p95}{Return-jump shocks (\(q=0.95\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{realized_volatility_q0p95}{Realized-volatility shocks (\(q=0.95\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{same_side_run_L5}{Same-side-run shocks (\(L=5\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_buy_q0p95}{Large-buy shocks (\(q=0.95\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_sell_q0p95}{Large-sell shocks (\(q=0.95\), XRP perpetual futures).}
+
+For XRP perpetual futures, transmission effects are also present, yet their direction is heterogeneous across shock rules and thresholds. Therefore, the XRP evidence reinforces the robustness of cross-venue contagion while emphasizing that leadership remains conditional on model specification.
+
+\subsection{Summary}
+
+Taken together, the Hawkes robustness results still point to shock transmission between venues, but the picture is less tidy than the HRY robustness results on lead-lag timing. In spot BTC, ETH perpetual futures, and XRP perpetual futures, cross-venue excitation shows up again and again, yet which exchange looks like the source, and how fast the effect dies out, change with the shock definition, the threshold, and the instrument. A fair reading is that there is no single leadership ranking that holds across all specifications, but that large shocks on one market tend to reappear in the intensities on others, in a way that remains sensitive to how shocks are defined and estimated.
+
+\clearpage
+% --- CONCLUSION ---
+\chapter{CONCLUSION}
+
+\section{Findings}
+
+This thesis studied risk transmission across centralized cryptocurrency exchanges using two complementary approaches. The first approach estimated continuous-time lead-lag relationships between exchanges using the Hoffmann-Rosenbaum-Yoshida framework. The second approach modeled volatility shock transmission as an event-driven process using multivariate Hawkes models. Price movements and volatility shocks display systematic cross-exchange dependence, although the strength, direction, and time scale of this dependence vary across methods and shock definitions.
+
+The HRY results provide the clearest evidence of stable short-horizon lead-lag relationships. In the main BTC/USDT perpetual-futures sample, the estimated lead-lag parameters indicate that OKX leads Binance by 25 milliseconds, Bybit leads Binance by 36 milliseconds, and Bybit leads OKX by 12 milliseconds. Thus, the full-sample HRY results suggest a clear order: Bybit reacts first, OKX comes next, and Binance reacts last.
+
+The robustness checks support the same conclusion. When the HRY model is re-estimated on spot BTC, ETH perpetual futures, and XRP perpetual futures, the signs and approximate magnitudes of the estimated lags remain close to the estimates from the main BTC perpetual-futures sample. Across all robustness samples, OKX continues to lead Binance, Bybit continues to lead Binance, and Bybit continues to lead OKX. This stability is important because it suggests that the HRY result is not specific only to the main BTC/USDT perpetual-futures sample. Instead, the same order between exchanges appears across different instruments and market segments.
+
+The rolling-window HRY estimates further show that lead-lag relationships are not perfectly constant over time. Although the full-sample estimates point to a stable average direction, the rolling estimates reveal variation in the estimated lag values across windows. The regime-transition and persistence results indicate that some lag states tend to remain in place over consecutive windows rather than changing randomly from one window to the next. This supports the interpretation that short-horizon leadership is persistent but time-varying: exchanges may keep their relative ordering over extended periods, while the exact size of the delay changes with market conditions.
+
+The Hawkes results show that shocks also move between exchanges in a directed way. Across the main Hawkes specifications, shocks on one venue often increase the subsequent intensity of shocks on another venue. This is consistent with the idea that volatility shocks propagate through the fragmented cryptocurrency market rather than occurring independently on each exchange. However, the Hawkes evidence is less uniform than the HRY evidence. The identity of the leading source depends on the shock definition, the threshold level, and the event type. For return-jump, realized-volatility, same-side-run, large-buy, and large-sell shocks, the estimated excitation matrices show repeated evidence of directed transmission, but not a single universal leader across all specifications.
+
+A recurring pattern in the Hawkes results is that Binance often appears as a receiver of shocks from OKX and Bybit. In many specifications, the estimated excitation from OKX to Binance or from Bybit to Binance is larger than the corresponding reverse direction. At the same time, the direction between OKX and Bybit is more sensitive to the shock definition. For some shock types, Bybit appears to lead OKX; for others, especially in large aggressive trade specifications, OKX or Binance can become the stronger source. Therefore, the Hawkes model supports the presence of directed shock transmission, but it does not justify a simple statement that one exchange always dominates the others in all forms of risk transmission.
+
+The evidence on aggressive trade side is mixed but informative. Large-buy and large-sell specifications often produce similar broad directional patterns, which suggests that some transmission effects are driven by the occurrence of large liquidity-taking trades in general rather than only by whether the trade is buyer- or seller-initiated. At the same time, the magnitudes and occasional directions of excitation differ across buy and sell specifications, implying that the aggressive side can affect the estimated transmission network in some cases.
+
+The two methods point to different time horizons. The HRY results clearly show very short delays, mostly within several tens of milliseconds. The Hawkes results are less clear. Some large-trade specifications suggest that shock effects disappear quickly, especially when the selected decay parameter is high. However, other specifications select lower decay parameters and therefore imply longer decay times. In addition, several Hawkes specifications involve boundary values or unstable fits, which means that the estimated decay speed should be interpreted cautiously. Therefore, the short-horizon hypothesis is strongly supported for price lead-lag, but only partially supported for shock transmission.
+
+Overall, the results support the main idea of the thesis: centralized cryptocurrency exchanges are connected at high frequency, and this connection can be measured directly from tick-level trade data without forcing observations onto a common time grid. The strongest and most robust finding is the existence of systematic millisecond-scale lead-lag relationships between Binance, OKX, and Bybit. The Hawkes results provide additional evidence that volatility shocks propagate across venues, although the estimated direction and decay of this propagation are more sensitive to model specification.
+
+\section{Applications Discussion}
+
+The empirical patterns above are relevant where decisions depend on which venue moves first and how quickly reactions spill over. Trading and hedging across several CEXs may benefit from acknowledging millisecond-scale ordering in price updates, for example when sizing passive quotes, timing liquidations, or routing flow that is latency-sensitive relative to fragmentation. Risk management may use directional Hawkes intensities alongside lead-lag paths as indicative stress channels between venues rather than assuming independent shocks.
+
+The practical relevance of the estimated lead-lag and shock-transmission structure is best understood not as a direct arbitrage rule, but as an input into quote management, inventory control, and adverse-selection protection in fragmented electronic markets. This interpretation is consistent with the market-making literature. In the framework of Avellaneda and Stoikov~\cite{avellanedastoikov2008}, the dealer's problem is explicitly formulated as one of choosing bid and ask quotes under inventory risk and transaction risk arising from the stochastic arrival of market orders; execution probabilities are modeled as decreasing with the distance of the quote from the mid-price. In that setup, market making is fundamentally a problem of continuously balancing fill intensity against inventory exposure, rather than simply posting symmetric quotes around the current price.
+
+This perspective is useful for interpreting the lead-lag estimates in the present thesis. If one exchange tends to incorporate information slightly earlier than another, the result should not be read as implying a frictionless trading opportunity for all market participants. Instead, it is more naturally interpreted as evidence that quotes posted on the lagging venue become stale more quickly after a move on the leading venue. Within an inventory-based market-making framework, such information is relevant because it changes the effective trade-off between obtaining fills and avoiding losses to faster counterparties. A venue that systematically reacts later is one on which passive liquidity provision may require faster quote revision, more cautious quote placement, or a larger asymmetry between bid and ask depths once activity on the leading venue signals a likely short-term price move. That interpretation follows the logic of Avellaneda and Stoikov~\cite{avellanedastoikov2008}, where optimal quotes respond to both inventory and expected execution risk, rather than remaining mechanically centered around the observed mid-price.
+
+The connection becomes even more direct in Cartea and Wang~\cite{carteawang2020}, who extend the market-making problem to a setting with an explicit alpha signal. In their model, the midprice is driven by pure-jump innovations, and the arrival rate of those innovations is affected by liquidity-taking orders, news, and other order-book events. They show that the market maker uses this alpha signal to minimize adverse-selection costs, execute directional trades in anticipation of price changes, and manage inventory risk. More specifically, when the alpha signal is close to zero, the optimal strategy is to post limit orders on both sides of the book; when the signal rises, the market maker posts buy limit orders and refrains from posting sell limit orders in order to avoid being picked off; and when the signal rises beyond a critical level, the market maker optimally submits buy market orders because the expected near-term price increase is sufficient to cover spread-crossing and exchange fees.
+
+This model provides a disciplined way to interpret the empirical results of the thesis. An estimated lead-lag relation such as ``exchange A leads exchange B by approximately 25~ms'' can be viewed as a reduced-form empirical proxy for a very short-horizon alpha signal available to a liquidity provider on exchange B. Likewise, a Hawkes result showing that shocks on Binance and OKX strongly raise the short-run intensity of shocks on Bybit can be read as evidence that activity on Binance and OKX contains information about Bybit's immediate price dynamics. In the spirit of Cartea and Wang~\cite{carteawang2020}, such information would not automatically justify directional speculation, but it could justify withdrawing one side of the quote, skewing posted liquidity, or crossing the spread when the signal becomes sufficiently strong. The main practical implication is therefore not the existence of a standalone trading rule, but the existence of a measurable state variable that can improve the timing and aggressiveness of market-making decisions.
+
+A second channel of practical relevance concerns adverse selection. Easley, López de Prado, and O'Hara~\cite{easleyetal2012} define order flow as toxic when it adversely selects market makers, and construct VPIN as a measure based on volume imbalance and trade intensity. Their key result is that VPIN is a useful indicator of short-term, toxicity-induced volatility in high-frequency environments. The conceptual implication is important for the present thesis: what matters to a liquidity provider is not only the level of volatility, but whether current order flow suggests that informed or faster traders are about to move prices before posted quotes can be updated.
+
+From this viewpoint, the Hawkes estimates are economically meaningful because they describe the conditional intensification of short-term risk across venues. If shocks on one venue systematically raise the probability of shocks on another venue, then passive liquidity providers on the receiving venue face a higher probability of being adversely selected precisely when cross-venue excitation becomes strongest. The practical response in that setting is not necessarily to trade directionally, but rather to protect the quote: to widen spreads, cancel orders more quickly, reduce resting depth, or avoid quoting on the vulnerable side of the book until the excitation subsides. This interpretation is close in spirit to Cartea and Wang~\cite{carteawang2020}, but the emphasis here is cross-venue rather than single-venue order-flow momentum. Accordingly, the value of the Hawkes estimates lies in identifying when and through which venues toxicity is likely to propagate.
+
+The millisecond scale of the estimated lead-lag relationships is also economically plausible in light of the empirical literature on low-latency trading. Hasbrouck and Saar~\cite{hasbroucksaar2013} define low-latency activity as strategies that respond to market events in the millisecond environment, and report that the fastest traders in their sample had an effective latency of 2--3~ms. They further show that low-latency activity affects market quality variables such as spreads, depth, price impact, and short-term volatility. These findings matter for the interpretation of a lead of, say, 20--30~ms. Such a lead is unlikely to be economically decisive for slower participants, but it is not meaningless in a market where the relevant strategic actors are explicitly documented as reacting at the millisecond level. For this reason, the estimated lags in the thesis are more plausibly interpreted as being relevant to quote update logic and stale-quote risk for fast intermediaries than to broad, easily monetizable arbitrage for the average trader.
+
+Finally, the fragmented-market literature provides direct support for a cross-venue interpretation of the results. Menkveld~\cite{menkveld2013} shows that the success of the entrant venue Chi-X critically depended on the participation of a large high-frequency trader acting as a modern market maker, and that this firm used a cross-market strategy, trading on both the entrant market and the incumbent Euronext in order to manage positions. More recently, Degryse et al.~\cite{degryseetal2025} document that liquidity suppliers post duplicate limit orders on competing venues and cancel the duplicates immediately after one is filled, which they interpret as evidence of cross-venue market making. They also show that this duplicated-then-cancelled liquidity is used predominantly by high-frequency traders when inventories are not excessive. Together, these results show that cross-venue liquidity provision is not a theoretical curiosity, but an observed trading practice in fragmented electronic markets.
+
+This literature gives a precise economic interpretation to the estimates produced in the present thesis. If major crypto exchanges exhibit stable leader-follower relations and asymmetric shock transmission, then these estimates can be read as information about where a cross-venue market maker is most exposed to stale quotes, where inventory should be offloaded first, and where duplicated liquidity is most likely to require rapid cancellation after an execution elsewhere. In that sense, the practical contribution of the thesis is not to claim the discovery of a universal trading rule, but to document a cross-venue dependence structure that is directly relevant to the control variables used in market making: quote placement, quote withdrawal, inventory adjustment, and protection against adverse selection.
+
+\section{Limitations and Future Studies}
+
+Some limitations of the study must be highlighted. The work employs data consisting of trade prices, volumes, and aggressive sides of each trade. However, an alternative approach to using trade prices is using midprices. This can be beneficial because midprices may better reflect changing liquidity conditions and contain less noise. In the absence of access to such data, the trade prices were used, which led to rougher estimations of the true effect in the HRY-style approach. 
+
+Another limitation worth noting is the use of grid search. Not only is the estimate limited to a certain level of precision determined by the grid step, but the true lag may also be absent from the grid altogether. The possibility of obtaining a different lead-lag estimate under alternative grid search parameters cannot be ruled out. The results should therefore be treated as an empirical approximation of the true effect. A natural extension of this work would be application of methods in which the lag is estimated as a model parameter rather than selected from a discrete set of pre-specified values. This would make it possible to move from an approximate identification of the lead-lag to a more formal estimate that is less sensitive to model specification.
+
+Another limitation concerns the extrapolation of the results from Bitcoin to other assets. BTC/USDT perpetual futures were chosen as the most liquid instrument in the cryptocurrency market. The three exchanges studied are also the largest in terms of trading volume. On the one hand, this makes the results reflective of how the largest share of capital in the cryptocurrency market moves. On the other hand, less liquid assets and less popular exchanges may experience different lead-lag dynamics. The transmission of risk from one exchange to another can depend on liquidity, the structure of market participants, fee structure, and other factors.  
+
+Similarly, future research can introduce alternative definitions to volatility shocks.  In empirical tasks such as the one considered in this study, specification plays a major role. Developing an approach that is specification-agnostic would be highly valuable. This refers to approaches in which shocks are identified as statistically significant extreme events of the process itself, rather than as objects defined externally by the researcher.
+
+Despite the aforementioned limitations, the study makes a scientific contribution and can serve as a building block for more advanced research with potential practical applications. The study shows that the transmission of volatility shocks across exchanges is systematic and can be detected using methods robust to the asynchronous nature of trade data. The results add to the existing literature on the microstructure of cryptocurrency markets and provide a foundation for further research into the mechanisms of price leadership, inter-exchange interaction, and shock transmission in a fragmented market.
+
+% --- REFERENCES ---
+\renewcommand{\bibname}{REFERENCES}
+\addcontentsline{toc}{chapter}{REFERENCES}
+\begin{thebibliography}{99}
+
+\bibitem{engle1982arch}
+Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. \textit{Econometrica}, 50(4), 987--1007. \url{https://doi.org/10.2307/1912773}
+
+\bibitem{engle2002dcc}
+Engle, R. (2002). Dynamic conditional correlation: A simple class of multivariate generalized autoregressive conditional heteroskedasticity models. \textit{Journal of Business \& Economic Statistics}, 20(3), 339--350. \url{https://doi.org/10.1198/073500102288618487}
+
+\bibitem{barndorffshephard2002realizedvol}
+Barndorff-Nielsen, O. E., \& Shephard, N. (2002). Econometric analysis of realized volatility and its use in estimating stochastic volatility models. \textit{Journal of the Royal Statistical Society: Series B}, 64(2), 253--280. \url{https://doi.org/10.1111/1467-9868.00336}
+
+\bibitem{barndorffshephard2002quadvar}
+Barndorff-Nielsen, O. E., \& Shephard, N. (2002). Estimating quadratic variation using realized variance. \textit{Journal of Applied Econometrics}, 17(5), 457--477. \url{https://doi.org/10.1002/jae.691}
+
+\bibitem{hasbrouck1995}
+Hasbrouck, J. (1995). One security, many markets: Determining the contributions to price discovery. \textit{Journal of Finance}, 50(4), 1175--1199. \url{https://doi.org/10.1111/j.1540-6261.1995.tb04054.x}
+
+\bibitem{hayashiyoshida2005}
+Hayashi, T., \& Yoshida, N. (2005). On covariance estimation of non-synchronously observed diffusion processes. \textit{Bernoulli}, 11(2), 359--379. \url{https://doi.org/10.3150/bj/1116340299}
+
+\bibitem{hoffmann2013}
+Hoffmann, M., Rosenbaum, M., \& Yoshida, N. (2013). Estimation of the lead-lag parameter from non-synchronous data. \textit{Bernoulli}, 19(2), 426--461. \url{https://doi.org/10.3150/11-BEJ407}
+
+\bibitem{griffinoomen2011}
+Griffin, J. E., \& Oomen, R. C. A. (2011). Covariance measurement in the presence of non-synchronous trading and market microstructure noise. \textit{Journal of Econometrics}, 160(1), 58--68. \url{https://doi.org/10.1016/j.jeconom.2010.03.015}
+
+\bibitem{hawkes1971}
+Hawkes, A. G. (1971). Point spectra of some mutually exciting point processes. \textit{Journal of the Royal Statistical Society: Series B}, 33(3), 438--443. \url{https://doi.org/10.1111/j.2517-6161.1971.tb01530.x}
+
+\bibitem{hawkesoakes1974}
+Hawkes, A. G., \& Oakes, D. (1974). A cluster process representation of a self-exciting process. \textit{Journal of Applied Probability}, 11(3), 493--503. \url{https://doi.org/10.1017/S0021900200096273}
+
+\bibitem{bacrymuzy2016}
+Bacry, E., \& Muzy, J.-F. (2016). First- and second-order statistics characterization of Hawkes processes and non-parametric estimation. \textit{IEEE Transactions on Information Theory}, 62(4), 2184--2202. \url{https://doi.org/10.1109/TIT.2016.2533397}
+
+\bibitem{bacry2015hawkesfinance}
+Bacry, E., Mastromatteo, I., \& Muzy, J.-F. (2015). Hawkes processes in finance. \textit{Market Microstructure and Liquidity}, 1(1), 1550005. \url{https://doi.org/10.1142/S2382626615500057}
+
+\bibitem{barunik2018}
+Barun\'{\i}k, J., \& K\v{r}ehl\'{\i}k, T. (2018). Measuring the frequency dynamics of financial connectedness and systemic risk. \textit{Journal of Financial Econometrics}, 16(2), 271--296. \url{https://doi.org/10.1093/jjfinec/nby001}
+
+\bibitem{brandvold2015}
+Brandvold, M., Moln\'{a}r, P., Vagstad, K., \& Valstad, O. C. A. (2015). Price discovery on Bitcoin exchanges. \textit{Journal of International Financial Markets, Institutions and Money}, 36, 18--35. \url{https://doi.org/10.1016/j.intfin.2015.02.010}
+
+\bibitem{makarovschoar2019}
+Makarov, I., \& Schoar, A. (2019). Price discovery in cryptocurrency markets. \textit{AEA Papers and Proceedings}, 109, 97--99. \url{https://doi.org/10.1257/pandp.20191020}
+
+\bibitem{makarovschoar2020}
+Makarov, I., \& Schoar, A. (2020). Trading and arbitrage in cryptocurrency markets. \textit{Journal of Financial Economics}, 135(2), 293--319. \url{https://doi.org/10.1016/j.jfineco.2019.07.001}
+
+\bibitem{giudici2019}
+Giudici, P., \& Pagnottoni, P. (2019). High frequency price change spillovers in Bitcoin markets. \textit{Risks}, 7(4), 111. \url{https://doi.org/10.3390/risks7040111}
+
+\bibitem{giudici2020}
+Giudici, P., \& Pagnottoni, P. (2020). Vector error correction models to measure connectedness of Bitcoin exchange markets. \textit{Applied Stochastic Models in Business and Industry}, 36(1), 95--109. \url{https://doi.org/10.1002/asmb.2478}
+
+\bibitem{ji2021}
+Ji, Q., Bouri, E., Kristoufek, L., \& Lucey, B. (2021). Realised volatility connectedness among Bitcoin exchange markets. \textit{Finance Research Letters}, 38, 101391. \url{https://doi.org/10.1016/j.frl.2019.101391}
+
+\bibitem{alexanderheck2020}
+Alexander, C., \& Heck, D. F. (2020). Price discovery in Bitcoin: The impact of unregulated markets. \textit{Journal of Financial Stability}, 50, 100776. \url{https://doi.org/10.1016/j.jfs.2020.100776}
+
+\bibitem{baurdimpfl2019}
+Baur, D. G., \& Dimpfl, T. (2019). Price discovery in Bitcoin spot or futures? \textit{Journal of Futures Markets}, 39(7), 803--817. \url{https://doi.org/10.1002/fut.22004}
+
+\bibitem{aletimizrach2021}
+Aleti, S., \& Mizrach, B. (2021). Bitcoin spot and futures market microstructure. \textit{Journal of Futures Markets}, 41(2), 194--225. \url{https://doi.org/10.1002/fut.22163}
+
+\bibitem{hung2021}
+Hung, J.-C., Liu, H.-C., \& Yang, J. J. (2021). Trading activity and price discovery in Bitcoin futures markets. \textit{Journal of Empirical Finance}, 62, 107--120. \url{https://doi.org/10.1016/j.jempfin.2021.03.001}
+
+\bibitem{mark2022}
+Mark, M., Sila, J., \& Weber, T. A. (2022). Quantifying endogeneity of cryptocurrency markets. \textit{European Journal of Finance}. \url{https://doi.org/10.1080/1351847X.2020.1791925}
+
+\bibitem{contkukanovstoikov2014}
+Cont, R., Kukanov, A., \& Stoikov, S. (2014). The price impact of order book events. \textit{Journal of Financial Econometrics}, 12(1), 47--88. \url{https://doi.org/10.1093/jjfinec/nbt003}
+
+\bibitem{lillofarmer2004}
+Lillo, F., \& Farmer, J. D. (2004). The long memory of the efficient market. \textit{Studies in Nonlinear Dynamics \& Econometrics}, 8(3), Article 1. \url{https://doi.org/10.2202/1558-3708.1226}
+
+\bibitem{koutmoswei2023}
+Koutmos, D., \& Wei, W. C. (2023). Nowcasting bitcoin's crash risk with order imbalance. \textit{Review of Quantitative Finance and Accounting}, 61(1), 125--154. \url{https://doi.org/10.1007/s11156-023-01148-1}
+
+\bibitem{berger2008}
+Berger, D. W., Chaboud, A. P., Chernenko, S. V., Howorka, E., \& Wright, J. H. (2008). Order flow and exchange rate dynamics in electronic brokerage system data. \textit{Journal of International Economics}, 75(1), 93--109. \url{https://doi.org/10.1016/j.jinteco.2007.10.004}
+
+\bibitem{avellanedastoikov2008}
+Avellaneda, M., \& Stoikov, S. (2008). High-frequency trading in a limit order book. \textit{Quantitative Finance}, 8(3), 217--224. \url{https://doi.org/10.1080/14697680701381228}
+
+\bibitem{carteawang2020}
+Cartea, Á., \& Wang, Y. (2020). Market making with alpha signals. \textit{International Journal of Theoretical and Applied Finance}, 23(3), 2050016. \url{https://doi.org/10.1142/S0219024920500168}
+
+\bibitem{easleyetal2012}
+Easley, D., López de Prado, M. M., \& O'Hara, M. (2012). Flow toxicity and liquidity in a high-frequency world. \textit{Review of Financial Studies}, 25(5), 1457--1493. \url{https://doi.org/10.1093/rfs/hhs053}
+
+\bibitem{hasbroucksaar2013}
+Hasbrouck, J., \& Saar, G. (2013). Low-latency trading. \textit{Journal of Financial Markets}, 16(4), 646--679. \url{https://doi.org/10.1016/j.finmar.2013.06.003}
+
+\bibitem{menkveld2013}
+Menkveld, A. J. (2013). High frequency trading and the new-market makers. \textit{Journal of Financial Markets}, 16(4), 712--740. \url{https://doi.org/10.1016/j.finmar.2013.06.006}
+
+\bibitem{degryseetal2025}
+Degryse, H., De Winne, R., Gresse, C., \& Payne, R. (2025). Duplicated orders, swift cancellations, and fast market making in fragmented markets. \textit{Management Science}. \url{https://doi.org/10.1287/mnsc.2023.01789}
+
+\end{thebibliography}
+
+\appendix
+\chapter[Appendix A. Additional Figures for the Main Sample]{\mbox{}}
+\HawkesShockSpecTriplet{return_jump_q0p99}{Return-jump shocks (\(q=0.99\))}
+\HawkesShockSpecTriplet{return_jump_q0p999}{Return-jump shocks (\(q=0.999\))}
+\HawkesShockSpecTriplet{return_jump_q0p9999}{Return-jump shocks (\(q=0.9999\))}
+
+\HawkesShockSpecTriplet{realized_volatility_q0p99}{Realized-volatility shocks (\(q=0.99\))}
+\HawkesShockSpecTriplet{realized_volatility_q0p999}{Realized-volatility shocks (\(q=0.999\))}
+\HawkesShockSpecTriplet{realized_volatility_q0p9999}{Realized-volatility shocks (\(q=0.9999\))}
+
+\HawkesShockSpecTriplet{same_side_run_L10}{Same-side-run shocks (\(L=10\))}
+\HawkesShockSpecTriplet{same_side_run_L25}{Same-side-run shocks (\(L=25\))}
+\HawkesShockSpecTriplet{same_side_run_L50}{Same-side-run shocks (\(L=50\))}
+
+\HawkesShockSpecTriplet{large_buy_q0p99}{Large-buy shocks (\(q=0.99\))}
+\HawkesShockSpecTriplet{large_buy_q0p999}{Large-buy shocks (\(q=0.999\))}
+\HawkesShockSpecTriplet{large_buy_q0p9999}{Large-buy shocks (\(q=0.9999\))}
+
+\HawkesShockSpecTriplet{large_sell_q0p99}{Large-sell shocks (\(q=0.99\))}
+\HawkesShockSpecTriplet{large_sell_q0p999}{Large-sell shocks (\(q=0.999\))}
+\HawkesShockSpecTriplet{large_sell_q0p9999}{Large-sell shocks (\(q=0.9999\))}
+
+\chapter[Appendix B. Additional Figures for the Alternative Instruments]{\mbox{}}
+\section{Spot BTC}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{return_jump_q0p99}{Return-jump shocks (\(q=0.99\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{return_jump_q0p999}{Return-jump shocks (\(q=0.999\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{return_jump_q0p9999}{Return-jump shocks (\(q=0.9999\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{realized_volatility_q0p99}{Realized-volatility shocks (\(q=0.99\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{realized_volatility_q0p999}{Realized-volatility shocks (\(q=0.999\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{same_side_run_L10}{Same-side-run shocks (\(L=10\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{same_side_run_L25}{Same-side-run shocks (\(L=25\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{same_side_run_L50}{Same-side-run shocks (\(L=50\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_buy_q0p99}{Large-buy shocks (\(q=0.99\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_buy_q0p999}{Large-buy shocks (\(q=0.999\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_sell_q0p99}{Large-sell shocks (\(q=0.99\), spot BTC).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_spot_btc}{large_sell_q0p999}{Large-sell shocks (\(q=0.999\), spot BTC).}
+
+\clearpage
+\section{ETH Perpetual Futures}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{return_jump_q0p99}{Return-jump shocks (\(q=0.99\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{return_jump_q0p999}{Return-jump shocks (\(q=0.999\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{return_jump_q0p9999}{Return-jump shocks (\(q=0.9999\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{realized_volatility_q0p99}{Realized-volatility shocks (\(q=0.99\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{realized_volatility_q0p999}{Realized-volatility shocks (\(q=0.999\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{same_side_run_L10}{Same-side-run shocks (\(L=10\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{same_side_run_L25}{Same-side-run shocks (\(L=25\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{same_side_run_L50}{Same-side-run shocks (\(L=50\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_buy_q0p99}{Large-buy shocks (\(q=0.99\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_buy_q0p999}{Large-buy shocks (\(q=0.999\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_sell_q0p99}{Large-sell shocks (\(q=0.99\), ETH perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_eth_perp}{large_sell_q0p999}{Large-sell shocks (\(q=0.999\), ETH perpetual futures).}
+
+\clearpage
+\section{XRP Perpetual Futures}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{return_jump_q0p99}{Return-jump shocks (\(q=0.99\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{return_jump_q0p999}{Return-jump shocks (\(q=0.999\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{return_jump_q0p9999}{Return-jump shocks (\(q=0.9999\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{realized_volatility_q0p99}{Realized-volatility shocks (\(q=0.99\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{realized_volatility_q0p999}{Realized-volatility shocks (\(q=0.999\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{same_side_run_L10}{Same-side-run shocks (\(L=10\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{same_side_run_L25}{Same-side-run shocks (\(L=25\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{same_side_run_L50}{Same-side-run shocks (\(L=50\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_buy_q0p99}{Large-buy shocks (\(q=0.99\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_buy_q0p999}{Large-buy shocks (\(q=0.999\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_sell_q0p99}{Large-sell shocks (\(q=0.99\), XRP perpetual futures).}
+\HawkesShockSpecTripletFromBase{Outputs/Outputs_Hawkes/output_hawkes_xrp_perp}{large_sell_q0p999}{Large-sell shocks (\(q=0.999\), XRP perpetual futures).}
+
+\end{document}
