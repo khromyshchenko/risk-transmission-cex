@@ -22,11 +22,11 @@ Example rows from the trade dataset:
 
 ### Data and estimation pipeline
 
-![Trade CSVs from Binance, OKX, and Bybit are preprocessed in Python into exchange-specific Parquet files. Python and C++ estimation produces figures and LaTeX tables.](assets/data-pipeline.png)
+![Trade CSVs from Binance, OKX, and Bybit are preprocessed in Python into exchange-specific Parquet files. Python and C++ estimation produces figures and LaTeX tables.](data-pipeline.png)
 
-## Tools & Libraries
+## Tools
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
-![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=flat&logo=cplusplus&logoColor=white)
-![Polars](https://img.shields.io/badge/Polars-CD792C?style=flat&logo=polars&logoColor=white)
-![Parquet](https://img.shields.io/badge/Apache_Parquet-50ABF1?style=flat&logo=apacheparquet&logoColor=white)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=flat&logo=cplusplus&logoColor=white)](https://isocpp.org/)
+[![Polars](https://img.shields.io/badge/Polars-CD792C?style=flat&logo=polars&logoColor=white)](https://pola.rs/)
+[![Parquet](https://img.shields.io/badge/Apache_Parquet-50ABF1?style=flat&logo=apacheparquet&logoColor=white)](https://parquet.apache.org/)
